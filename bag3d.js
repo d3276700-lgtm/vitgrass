@@ -187,7 +187,12 @@ window.Bag3D = {
       t.encoding = THREE.sRGBEncoding; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
       const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: .02, side: THREE.DoubleSide, toneMapped: false, color: 0xdedede, depthWrite: true });
       m.userData.keepT = true; return m; });
-    const MATS = [mFace, mSide, mBottom, mFoil, mFill, mStrap, mTab, mFilm, ...seals, ...cubeMats.flat(), ...mPhoto];
+    // баночки с капсулами: этикетка — настоящее фото (zf-jar1/2.webp), крышка — белый пластик
+    const mJar = ['zf-jar1.webp', 'zf-jar2.webp'].map(f => { const t = new THREE.TextureLoader().load(f + '?v=1', () => { draw = true; });
+      t.encoding = THREE.sRGBEncoding; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      return new THREE.MeshBasicMaterial({ map: t, toneMapped: false, color: 0xe4e4e4 }); });
+    const mCap = new THREE.MeshStandardMaterial({ color: '#f2f2ef', roughness: .35, envMapIntensity: .6 });
+    const MATS = [mFace, mSide, mBottom, mFoil, mFill, mStrap, mTab, mFilm, ...seals, ...cubeMats.flat(), ...mPhoto, ...mJar, mCap];
     MATS.forEach(m => m.userData.op = m.opacity);
     const loadHD = () => {};
     // кубик со скруглёнными рёбрами
@@ -271,13 +276,29 @@ window.Bag3D = {
         const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * asp), mat);
         m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.renderOrder = 1; pouch.add(m); return m;
       };
-      // целиком внутри: витграсс прислонён к задней стенке, оба ниже края; видно, если заглянуть сверху
-      const hG = BW * .8 * .744, hI = BW * .64 * .92, top = yt - BW * .04;
-      photo(mPhoto[0], .744, BW * .8, -BW * .02, top - hG / 2 * Math.cos(.35), -D * .5 + BW * .03 + hG / 2 * Math.sin(.35), -.35, .03);
-      // имбирь — перед витграссом, наискосок, тоже ниже края
-      photo(mPhoto[1], .92, BW * .64, BW * .05, top - BW * .08 - hI / 2 * Math.cos(.5), BW * .02, -.5, -.05);
-      const floorY = Math.max(yb + BW * .08, top - Math.max(hG, hI) * .9);
-      const fill = add(new THREE.BoxGeometry(BW * .84, floorY - yb - BW * .03, D * .84), mFill, 0, (floorY + yb + BW * .03) / 2, 0);
+      // сумка полная (04.12, по просьбе владельца): слева лежат упаковки — внизу имбирь, сверху витграсс
+      // (из-под витграсса чуть видно жёлтый), справа стоят две баночки с капсулами; всё ниже края сумки
+      const lay = (mat, asp, w, x, y, z, t, rz) => photo(mat, asp, w, x, y, z, -Math.PI / 2 + t, rz);
+      const wG = BW * .55, wI = BW * .45;
+      lay(mPhoto[1], .92, wI, -BW * .04, yt - BW * .2, D * .01, .22, .04);
+      lay(mPhoto[0], .744, wG, -BW * .2, yt - BW * .15, -D * .02, .28, -.03);
+      const r = BW * .095, floorY = yt - BW * .42;
+      const jar = (mat, asp, x, z, ry, rz) => {
+        const h = r * 2 * asp, g = new THREE.CylinderGeometry(r, r, h, 48, 1, true), uv = g.attributes.uv, n = 48;
+        for (let i = 0; i < uv.count; i++) {                   // фото — на переднюю половину, сзади — край этикетки (белый)
+          const th = (i % (n + 1)) / n * Math.PI * 2, sn = Math.sin(th);
+          uv.setX(i, Math.cos(th) > 0 ? .5 + .49 * sn : (sn > 0 ? .985 : .015));
+        }
+        const j = new THREE.Group(); pouch.add(j);
+        const body = new THREE.Mesh(g, mat); body.position.y = h / 2; j.add(body);
+        const sh = new THREE.Mesh(new THREE.CylinderGeometry(r * .86, r, r * .16, 48), mCap); sh.position.y = h + r * .08; j.add(sh);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * .88, r * .88, r * .5, 48), mCap); cap.position.y = h + r * .16 + r * .25; j.add(cap);
+        body.castShadow = cap.castShadow = true;
+        j.position.set(x, floorY, z); j.rotation.set(0, ry, rz);
+      };
+      jar(mJar[0], 1.264, BW * .37, -D * .5 + r + BW * .015, .35, 0);
+      jar(mJar[1], 1.139, BW * .36, D * .5 - r - BW * .015, .6, -.03);
+      const fill = add(new THREE.BoxGeometry(BW * .9, floorY - yb - BW * .03, D * .9), mFill, 0, (floorY + yb + BW * .03) / 2, 0);
       fill.receiveShadow = true;
       // две ручки (спереди и сзади) с квадратными нашивками
       const ww = BW * .075, tab = BW * .11;
