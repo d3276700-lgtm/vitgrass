@@ -122,7 +122,7 @@ window.Bag3D = {
     const mFace = cloth(tFace), mSide = cloth(tSide);
     const mBottom = new THREE.MeshStandardMaterial({ color: '#0b3f27', roughness: .95, envMapIntensity: .25 });
     // фольга — изнанка тех же стенок (видна, когда смотришь внутрь)
-    const mFoil = new THREE.MeshStandardMaterial({ map: tSide, color: '#4f7a5c', roughness: .95, metalness: 0, envMapIntensity: .3, side: THREE.BackSide });   // изнанка — та же зелёная ткань, без белой фольги (04.12, владелец)
+    const mFoil = new THREE.MeshStandardMaterial({ map: tSide, color: '#2a4a33', roughness: .95, metalness: 0, envMapIntensity: .3, side: THREE.BackSide });   // изнанка — та же зелёная ткань, без белой фольги (04.12, владелец)
     const mFill = new THREE.MeshStandardMaterial({ color: '#1d3a22', roughness: 1, metalness: 0 });
     const mStrap = new THREE.MeshStandardMaterial({ map: tStrap, roughness: .8, envMapIntensity: .6, side: THREE.DoubleSide });
     const mTab = new THREE.MeshStandardMaterial({ map: tTab, roughness: .8, envMapIntensity: .6 });
@@ -254,7 +254,7 @@ window.Bag3D = {
         const g = new THREE.PlaneGeometry(BW, BH, 60, 60), p = g.attributes.position.array, ph = flip ? 4 : 0;
         for (let i = 0; i < p.length; i += 3) {
           const X = p[i], Y = p[i + 1], u = X / (BW / 2), v = Y / (BH / 2), top = Math.max(0, (v - .55) / .45);
-          let z = D * .17 * (1 - u * u) * (1 - .8 * v * v);                                    // выпуклость
+          let z = D * .24 * (1 - u * u) * (1 - .35 * v * v);                                    // выпуклость
           z -= D * .01 * top * top * (1 - Math.abs(u) ** 1.5);                                // провис между ручками
           for (const s of [-1, 1]) {                                                         // складки от нашивок ручек вниз-наружу
             const hx = s * a, hy = ty - ym;
@@ -272,7 +272,7 @@ window.Bag3D = {
         const g = new THREE.PlaneGeometry(D, BH, 20, 40), p = g.attributes.position.array;
         for (let i = 0; i < p.length; i += 3) {
           const u = p[i] / (D / 2), v = (p[i + 1] / (BH / 2) + 1) / 2;
-          p[i + 2] = -BW * .02 * Math.pow(Math.max(0, v), 1.6) * (1 - Math.abs(u)) * (1 - Math.abs(u) * .3);
+          p[i + 2] = BW * .055 * (1 - u * u) * Math.sin(Math.min(1, v * 1.6) * Math.PI / 2);   // боковина распирается наружу
         }
         g.computeVertexNormals(); return g;
       };
@@ -311,27 +311,32 @@ window.Bag3D = {
         const m = new THREE.Mesh(g, mat); m.receiveShadow = !!hm;
         m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.renderOrder = 1; pouch.add(m); return m;
       };
-      // сумка набита до краёв, как на фото-образце (04.12, владелец): внизу горизонтально во всю длину имбирь и витграсс,
-      // вдоль всех стенок стоят упаковки и чуть выглядывают, сверху горкой насыпаны баночки — пустых мест нет
+      // сумка набита в три слоя, как на фото-образце (04.12, владелец): внизу два слоя упаковок горизонтально,
+      // вдоль стенок вплотную стоят упаковки боком (часть — стоймя), в середину насыпаны баночки; стенки распирает
       const lay = (mat, asp, w, x, y, z, t, rz) => photo(mat, asp, w, x, y, z, -Math.PI / 2 + t, rz);
-      const lv = yt - BW * .1;
-      lay(mPhoto[1], .652, BW * .6, -BW * .19, lv - BW * .05, 0, .04, 0);
-      lay(mPhoto[0], .805, BW * .52, BW * .22, lv + BW * .03, 0, .03, 0);
-      // упаковка у стенки: ry — куда смотрит (0 — у задней, PI — у передней, ±PI/2 — у боковин), верх отклонён к стенке
+      const lv = yt - BW * .2;
+      lay(mPhoto[1], .652, BW * .6, -BW * .18, lv - BW * .13, 0, .03, 0);
+      lay(mPhoto[0], .805, BW * .52, BW * .22, lv - BW * .1, 0, .02, 0);
+      lay(mPhoto[0], .805, BW * .46, -BW * .2, lv - BW * .03, -BW * .01, -.05, .12);
+      lay(mPhoto[1], .652, BW * .5, BW * .2, lv, BW * .01, .06, -.1);
+      // упаковка у стенки: ry — куда смотрит (0 — у задней, PI — у передней, ±PI/2 — у боковин); rz≈PI/2 — стоймя
       const edge = (mat, asp, w, cx, cz, bot, ry, lean, rz) => {
-        const h = w * asp, m = photo(mat, asp, w, 0, 0, 0, 0, 0);
-        m.rotation.order = 'YXZ'; m.rotation.set(-lean, ry, rz || 0);
-        const o = h / 2 * Math.sin(lean);                       // сдвиг центра к стенке из-за наклона
-        m.position.set(cx - Math.sin(ry) * o, bot + h / 2 * Math.cos(lean), cz - Math.cos(ry) * o);
+        const h = w * asp, vh = Math.abs(Math.cos(rz)) * h + Math.abs(Math.sin(rz)) * w, m = photo(mat, asp, w, 0, 0, 0, 0, 0);
+        m.rotation.order = 'YXZ'; m.rotation.set(-lean, ry, rz);
+        const o = vh / 2 * Math.sin(lean);
+        m.position.set(cx - Math.sin(ry) * o, bot + vh / 2 * Math.cos(lean), cz - Math.cos(ry) * o);
       };
-      const zb = D / 2 - BW * .08, xs = BW / 2 - BW * .08;
-      edge(mPhoto[0], .805, BW * .41, -BW * .2, -zb, yt - BW * .26, 0, .05, .02);
-      edge(mPhoto[1], .652, BW * .42, BW * .2, -zb, yt - BW * .22, 0, .04, -.02);
-      edge(mPhoto[1], .652, BW * .41, -BW * .2, zb, yt - BW * .24, Math.PI, .04, -.02);
-      edge(mPhoto[0], .805, BW * .4, BW * .2, zb, yt - BW * .28, Math.PI, .05, .02);
-      edge(mPhoto[0], .805, D * .62, -xs, 0, yt - BW * .26, Math.PI / 2, .05, .02);
-      edge(mPhoto[1], .652, D * .64, xs, 0, yt - BW * .22, -Math.PI / 2, .05, -.02);
-      const r = BW * .065, floorY = lv - BW * .06;
+      // стенки раздуты — упаковки придвинуты к ним вплотную (zb — где стенка на этой ширине)
+      const zb = cx => D / 2 + BW * .06 * (1 - (2 * cx) ** 2) - BW * .035, xs = BW / 2 + BW * .01, P2 = Math.PI / 2;
+      edge(mPhoto[0], .805, BW * .36, -.27 * BW, -zb(-.27), yt - BW * .25, -.12, .03, .03);
+      edge(mPhoto[1], .652, BW * .36, .05 * BW, -zb(.05), yt - BW * .2, 0, .03, -.04);
+      edge(mPhoto[0], .805, BW * .26, .36 * BW, -zb(.36), yt - BW * .2, .2, .03, P2 + .05);
+      edge(mPhoto[1], .652, BW * .3, -.32 * BW, zb(-.32), yt - BW * .24, Math.PI + .2, .03, P2 - .06);
+      edge(mPhoto[0], .805, BW * .36, .02 * BW, zb(.02), yt - BW * .28, Math.PI, .03, .04);
+      edge(mPhoto[1], .652, BW * .3, .33 * BW, zb(.33), yt - BW * .23, Math.PI - .2, .03, P2 + .05);
+      edge(mPhoto[0], .805, BW * .32, -xs, 0, yt - BW * .27, P2, .03, P2 + .04);
+      edge(mPhoto[1], .652, BW * .36, xs, 0, yt - BW * .2, -P2, .03, -.03);
+      const r = BW * .065, floorY = lv - BW * .18;
       const jar = (mat, asp, x, y, z, ry, rz) => {
         const h = r * 2 * asp, g = new THREE.CylinderGeometry(r, r, h, 40, 1, true), uv = g.attributes.uv, n = 40;
         for (let i = 0; i < uv.count; i++) {                   // фото — на переднюю половину, сзади — край этикетки (белый)
@@ -349,7 +354,7 @@ window.Bag3D = {
       };
       // горка баночек лёжа (cx, cz — центр банки; ряды друг на друге, как яблоки)
       const heap = (k, cx, ly, cz, ry, tilt) => {
-        const asp = k ? 1.139 : 1.264, h = r * 2 * asp, x = BW * cx * .8, z = BW * cz * .6, y = lv + BW * .05 + r + ly * r;
+        const asp = k ? 1.139 : 1.264, h = r * 2 * asp, x = BW * cx * .95, z = BW * cz * .9, y = lv + BW * .05 + r + ly * r;
         jar(mJar[k], asp, x + Math.cos(ry) * h / 2, y, z - Math.sin(ry) * h / 2, ry, Math.PI / 2 + tilt);
       };
       heap(0, -.33, 0, -.1, .3, .05); heap(1, -.13, 0, -.11, -.35, -.04); heap(0, .08, 0, -.09, .45, .06); heap(1, .3, 0, -.1, -.2, -.05);
