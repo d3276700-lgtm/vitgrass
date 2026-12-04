@@ -122,8 +122,8 @@ window.Bag3D = {
     const mFace = cloth(tFace), mSide = cloth(tSide);
     const mBottom = new THREE.MeshStandardMaterial({ color: '#0b3f27', roughness: .95, envMapIntensity: .25 });
     // фольга — изнанка тех же стенок (видна, когда смотришь внутрь)
-    const mFoil = new THREE.MeshStandardMaterial({ map: tFoil, bumpMap: tFoil, bumpScale: 1.2, metalness: .8, roughness: .38, envMapIntensity: .8, side: THREE.BackSide });
-    const mFill = new THREE.MeshStandardMaterial({ map: tFoil, color: '#7b8288', metalness: .7, roughness: .45 });
+    const mFoil = new THREE.MeshStandardMaterial({ map: tSide, color: '#4f7a5c', roughness: .95, metalness: 0, envMapIntensity: .3, side: THREE.BackSide });   // изнанка — та же зелёная ткань, без белой фольги (04.12, владелец)
+    const mFill = new THREE.MeshStandardMaterial({ color: '#1d3a22', roughness: 1, metalness: 0 });
     const mStrap = new THREE.MeshStandardMaterial({ map: tStrap, roughness: .8, envMapIntensity: .6, side: THREE.DoubleSide });
     const mTab = new THREE.MeshStandardMaterial({ map: tTab, roughness: .8, envMapIntensity: .6 });
 
@@ -188,7 +188,7 @@ window.Bag3D = {
       return new THREE.MeshStandardMaterial(Object.assign({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: .5,
         color: 0xa0a0a0, roughness: .45, metalness: 0, envMapIntensity: .5, toneMapped: false }, opts)); };
     const mPhoto = ['zf-green-flat', 'zf-ginger-flat'].map((f, i) => {
-      const m = litPhoto(f + '.webp', { transparent: true, alphaTest: .02, side: THREE.DoubleSide, depthWrite: true });
+      const m = litPhoto(f + '-trim.webp', { transparent: true, alphaTest: .3, side: THREE.DoubleSide, depthWrite: true });
       m.userData.keepT = true;
       const img = new Image(); img.onload = () => {
         const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
