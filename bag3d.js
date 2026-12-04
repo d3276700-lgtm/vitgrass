@@ -255,7 +255,7 @@ window.Bag3D = {
         for (let i = 0; i < p.length; i += 3) {
           const X = p[i], Y = p[i + 1], u = X / (BW / 2), v = Y / (BH / 2), top = Math.max(0, (v - .55) / .45);
           let z = D * .17 * (1 - u * u) * (1 - .8 * v * v);                                    // выпуклость
-          z -= D * .03 * top * top * (1 - Math.abs(u) ** 1.5);                                // провис между ручками
+          z -= D * .01 * top * top * (1 - Math.abs(u) ** 1.5);                                // провис между ручками
           for (const s of [-1, 1]) {                                                         // складки от нашивок ручек вниз-наружу
             const hx = s * a, hy = ty - ym;
             z += D * .045 * ridge(X, Y, hx, hy, hx + s * BW * .2, hy - BH * .45, BW * .035);
@@ -272,7 +272,7 @@ window.Bag3D = {
         const g = new THREE.PlaneGeometry(D, BH, 20, 40), p = g.attributes.position.array;
         for (let i = 0; i < p.length; i += 3) {
           const u = p[i] / (D / 2), v = (p[i + 1] / (BH / 2) + 1) / 2;
-          p[i + 2] = -BW * .04 * Math.pow(Math.max(0, v), 1.6) * (1 - Math.abs(u)) * (1 - Math.abs(u) * .3);
+          p[i + 2] = -BW * .02 * Math.pow(Math.max(0, v), 1.6) * (1 - Math.abs(u)) * (1 - Math.abs(u) * .3);
         }
         g.computeVertexNormals(); return g;
       };
@@ -324,13 +324,13 @@ window.Bag3D = {
         const o = h / 2 * Math.sin(lean);                       // сдвиг центра к стенке из-за наклона
         m.position.set(cx - Math.sin(ry) * o, bot + h / 2 * Math.cos(lean), cz - Math.cos(ry) * o);
       };
-      const zb = D / 2 - BW * .035, xs = BW / 2 - BW * .035;
-      edge(mPhoto[0], .805, BW * .45, -BW * .23, -zb, yt - BW * .27, 0, .16, .04);
-      edge(mPhoto[1], .652, BW * .46, BW * .23, -zb, yt - BW * .22, 0, .14, -.05);
-      edge(mPhoto[1], .652, BW * .45, -BW * .23, zb, yt - BW * .24, Math.PI, .12, -.04);
-      edge(mPhoto[0], .805, BW * .44, BW * .23, zb, yt - BW * .3, Math.PI, .14, .05);
-      edge(mPhoto[0], .805, D * .9, -xs, 0, yt - BW * .3, Math.PI / 2, .15, .03);
-      edge(mPhoto[1], .652, D * .9, xs, 0, yt - BW * .24, -Math.PI / 2, .15, -.04);
+      const zb = D / 2 - BW * .08, xs = BW / 2 - BW * .08;
+      edge(mPhoto[0], .805, BW * .41, -BW * .2, -zb, yt - BW * .26, 0, .05, .02);
+      edge(mPhoto[1], .652, BW * .42, BW * .2, -zb, yt - BW * .22, 0, .04, -.02);
+      edge(mPhoto[1], .652, BW * .41, -BW * .2, zb, yt - BW * .24, Math.PI, .04, -.02);
+      edge(mPhoto[0], .805, BW * .4, BW * .2, zb, yt - BW * .28, Math.PI, .05, .02);
+      edge(mPhoto[0], .805, D * .62, -xs, 0, yt - BW * .26, Math.PI / 2, .05, .02);
+      edge(mPhoto[1], .652, D * .64, xs, 0, yt - BW * .22, -Math.PI / 2, .05, -.02);
       const r = BW * .065, floorY = lv - BW * .06;
       const jar = (mat, asp, x, y, z, ry, rz) => {
         const h = r * 2 * asp, g = new THREE.CylinderGeometry(r, r, h, 40, 1, true), uv = g.attributes.uv, n = 40;
@@ -349,7 +349,7 @@ window.Bag3D = {
       };
       // горка баночек лёжа (cx, cz — центр банки; ряды друг на друге, как яблоки)
       const heap = (k, cx, ly, cz, ry, tilt) => {
-        const asp = k ? 1.139 : 1.264, h = r * 2 * asp, x = BW * cx, z = BW * cz, y = lv + BW * .05 + r + ly * r;
+        const asp = k ? 1.139 : 1.264, h = r * 2 * asp, x = BW * cx * .8, z = BW * cz * .6, y = lv + BW * .05 + r + ly * r;
         jar(mJar[k], asp, x + Math.cos(ry) * h / 2, y, z - Math.sin(ry) * h / 2, ry, Math.PI / 2 + tilt);
       };
       heap(0, -.33, 0, -.1, .3, .05); heap(1, -.13, 0, -.11, -.35, -.04); heap(0, .08, 0, -.09, .45, .06); heap(1, .3, 0, -.1, -.2, -.05);
