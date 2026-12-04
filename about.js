@@ -96,7 +96,7 @@
     ['Диплом победителя «Лучшие продукты питания» — Актобе, 2026', 'docs/diploma-aktobe.webp'],
   ];
   const DOCS = [
-    ['Свидетельство на товарный знак № 87803', 'cert-trademark.webp'],
+    ['Свидетельство на товарный знак № 76144', 'cert-zf.webp'],
     ['Сертификат соответствия ISO 22000:2018', 'docs/iso-ru.webp'],
     ['Приложение к сертификату ISO 22000', 'docs/iso-app-ru.webp'],
     ['Сәйкестік сертификаты ISO 22000:2018', 'docs/iso-kz.webp'],
@@ -178,9 +178,9 @@
   // упаковка: нажал — плавно переворачивается задней стороной; нажал ещё раз — растворяется и появляется состав
   const pack = document.querySelector('.pack-bottom');
   if (pack) {
-    const FRONT = pack.getAttribute('src'), BACK = 'pack-2026-back.webp?v=1';
+    const FRONT = pack.getAttribute('src'), BACK = 'bag-zf.webp?v=1';
     new Image().src = BACK;
-    const p3 = window.Pack3D && Pack3D.init(pack, { front: 'pack3d-front.webp?v=1', back: 'pack3d-back.webp?v=1', onOpen: null });   // не переворачивается, только крутится
+    const p3 = window.Bag3D && Bag3D.init(pack, { onOpen: null });   // не переворачивается, только крутится
     if (p3) { resetPack = p3.reset; window.__pack3d = p3; } else {
     let side = 0, busy = false, box = null;
     // «дой-пак» из кусочков картинки; --k — насколько пакет надут (0 — плоский, 1 — пухлый)
