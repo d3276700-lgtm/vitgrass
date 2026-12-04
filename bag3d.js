@@ -339,12 +339,12 @@ window.Bag3D = {
         grp.rotation.set(lean, ry, roll); grp.position.set(x, top - PL / 2, z); pouch.add(grp);
       };
       // пачки стоймя, верхом прислонены к стенкам — сверху видно кубики; баночки в середине между рядами
-      pack(0, -BW * .3, -BW * .1, yt - BW * .05, .04, -.24, .03);    // задний ряд
+      pack(0, -BW * .27, -BW * .1, yt - BW * .05, .03, -.24, -.03);    // задний ряд
       pack(1, 0, -BW * .1, yt - BW * .04, -.03, -.22, -.02);
-      pack(0, BW * .3, -BW * .1, yt - BW * .06, .05, -.25, -.04);
-      pack(1, -BW * .3, BW * .1, yt - BW * .06, -.05, .24, -.03);    // передний ряд
+      pack(0, BW * .27, -BW * .1, yt - BW * .06, .03, -.25, .03);
+      pack(1, -BW * .27, BW * .1, yt - BW * .06, -.03, .24, -.03);    // передний ряд
       pack(0, 0, BW * .1, yt - BW * .05, .03, .22, .02);
-      pack(1, BW * .3, BW * .1, yt - BW * .06, -.04, .25, .04);
+      pack(1, BW * .27, BW * .1, yt - BW * .06, -.03, .25, .03);
       const r = BW * .09, floorY = yt - BW * .5;
       const jar = (mat, asp, x, y, z, ry, rz) => {
         const h = r * 2 * asp, g = new THREE.CylinderGeometry(r, r, h, 40, 1, true), uv = g.attributes.uv, n = 40;
