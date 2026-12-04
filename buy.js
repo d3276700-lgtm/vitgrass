@@ -40,7 +40,7 @@
   }
 
   function render() {
-    back.hidden = state.step === 'countries';
+    back.hidden = state.step === 'countries' || (ONE && state.step === 'country');
     body.innerHTML = '';
     if (state.step === 'countries') return renderCountries();
     if (state.step === 'country') return renderCountryBig();
@@ -78,7 +78,7 @@
     const xy = ([lat, lon]) => [((S.wrap && lon < 0 ? lon + 360 : lon) * S.cs - S.minx) * S.k + S.ox, (-lat - S.miny) * S.k + S.oy];
     const d = document.createElement('div'); d.className = 'bigc';
     d.innerHTML = `<div class="bview"><div class="bigmap"><svg viewBox="0 0 160 100" aria-hidden="true"><path d="${S.d}"/></svg>` +
-      C.cities.map((city, i) => { const [x, y] = xy(city.c), on = city.pts.length > 0;
+      C.cities.map((city, i) => { const [x, y] = xy(city.c), on = city.pts.length > 0 || !!city.del;
         return `<button type="button" class="bcity${on ? '' : ' off'}${x > 135 || city.lbl === 'l' ? ' left' : ''}" data-i="${i}" style="left:${(x / 1.6).toFixed(2)}%;top:${y.toFixed(2)}%"><i></i><span>${esc(T(city.name))}</span></button>`; }).join('') +
       `</div></div><p class="bhint">${T('Выберите город · карту можно увеличить двумя пальцами')}</p>
       <button type="button" class="chip partner bpart">${T('+ Нет моего города')}</button><div class="card" id="card"></div>`;
@@ -142,7 +142,7 @@
   function miniMap(c) {
     const S = typeof SHAPES !== 'undefined' && SHAPES[c.id]; if (!S) return '';
     const xy = ([lat, lon]) => [((S.wrap && lon < 0 ? lon + 360 : lon) * S.cs - S.minx) * S.k + S.ox, (-lat - S.miny) * S.k + S.oy];
-    const dots = c.cities.map(city => { const [x, y] = xy(city.c), on = city.pts.length > 0;
+    const dots = c.cities.map(city => { const [x, y] = xy(city.c), on = city.pts.length > 0 || !!city.del;
       return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${on ? 4 : 3}" class="${on ? 'on' : 'off'}"/>`; }).join('');
     return `<svg class="mini" viewBox="0 0 160 100" aria-hidden="true"><path d="${S.d}"/>${dots}</svg>`;
   }
@@ -190,7 +190,8 @@
       const target = city.pts.length > 1 ? L.latLngBounds(city.pts.map(p => p.c)).pad(0.6) : null;
       if (target) map.flyToBounds(target, { duration: 1.4, maxZoom: 14 });
       else map.flyTo(city.pts.length ? city.pts[0].c : city.c, city.z + (city.pts.length ? 2 : 0), { duration: 1.4 });
-      if (!city.pts.length) setTimeout(() => showPartner(T(city.name), true), 900);
+      if (city.del) setTimeout(() => showDelivery(city), 900);
+      else if (!city.pts.length) setTimeout(() => showPartner(T(city.name), true), 900);
     }, 30);
   }
 
@@ -213,6 +214,18 @@
       </div>`);
   }
 
+  // точек нет — доставка до двери: часы работы и WhatsApp
+  function showDelivery(city) {
+    openCard(`<div class="partner-box">
+      <h3 style="margin-right:0">🚚 ${T('Доставка до двери')} — ${esc(T(city.name))}</h3>
+      <p>${T('Привезём заказ домой или в офис. Напишите или позвоните — поможем подобрать курс.')}</p>
+      <p>🕘 ${WORK_HOURS.map(h => esc(TP(h))).join(' · ')}</p>
+      <div class="acts">
+        <a class="act wa" style="grid-column:1/-1" href="${wa(OFFICE_WA, BUY_TEXT)}" target="_blank" rel="noopener">${T('Написать в WhatsApp')}</a>
+        <a class="act go" style="grid-column:1/-1" href="tel:+${OFFICE_WA}">📞 ${OFFICE_PHONE}</a>
+      </div></div>`);
+  }
+
   function showPartner(cityName, noShops) {
     openCard(`<div class="partner-box">
       <h3 style="margin-right:0">${noShops ? T('В городе {c} пока нет точек продаж').replace('{c}', esc(cityName)) : T('Нет точки в вашем городе?')}</h3>
@@ -225,11 +238,13 @@
     const c = cardEl();
     if (c && c.classList.contains('open') && !(state.step === 'city' && !state.city.pts.length)) { c.classList.remove('open'); return; }
     if (state.step === 'city') state = { step: 'country', country: state.country, city: null };
+    else if (ONE) return close();
     else state = { step: 'countries', country: null, city: null };
     render();
   }
 
-  function open() { state = { step: 'countries', country: null, city: null }; render(); wrap.classList.add('full'); document.body.classList.add('mix-on'); sheet.classList.add('open'); }
+  const ONE = COUNTRIES.length === 1;
+  function open() { state = ONE ? { step: 'country', country: COUNTRIES[0], city: null } : { step: 'countries', country: null, city: null }; render(); wrap.classList.add('full'); document.body.classList.add('mix-on'); sheet.classList.add('open'); }
   function close() { sheet.classList.remove('open'); document.body.classList.remove('mix-on'); }
 
   document.getElementById('buyBtn').onclick = open;

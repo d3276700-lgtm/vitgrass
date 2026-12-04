@@ -18,9 +18,14 @@ window.Bag3D = {
     const cam = new THREE.PerspectiveCamera(FOV, 1, 10, 20000);
     // отражения «светлой комнаты», как у мотоцикла — глянец пакета выглядит настоящим
     if (THREE.RoomEnvironment) scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new THREE.RoomEnvironment(), .04).texture;
-    scene.add(new THREE.AmbientLight(0xffffff, scene.environment ? .12 : .35));
-    const key = new THREE.DirectionalLight(0xffffff, scene.environment ? .55 : .75); key.position.set(-.6, .5, .8); scene.add(key);
-    const rim = new THREE.DirectionalLight(0xffffff, .2); rim.position.set(.7, -.1, .5); scene.add(rim);
+    // мягкий «студийный» свет: тёплый основной сбоку-сверху (даёт тени), холодный контровой, небо/пол
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    scene.add(new THREE.HemisphereLight(0xf4fff6, 0x1d2a22, scene.environment ? .35 : .7));
+    const key = new THREE.DirectionalLight(0xfff3e2, scene.environment ? 1.5 : 1.9); scene.add(key, key.target);
+    key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 4;
+    const KEY_DIR = new THREE.Vector3(-.55, .75, .7).normalize();
+    const rim = new THREE.DirectionalLight(0xd8ecff, .45); rim.position.set(.8, .2, -.6); scene.add(rim);
 
 
     // ===== Эко-сумка «Зелёная ферма»: зелёный спанбонд, белые ручки-стропы, внутри серебристая фольга =====
@@ -113,14 +118,89 @@ window.Bag3D = {
     tFoil.wrapS = tFoil.wrapT = THREE.RepeatWrapping;
     // шрифт логотипа догрузился — перерисовать
     if (document.fonts && document.fonts.load) document.fonts.load('italic 700 40px "Playfair Display"').then(() => { drawFace(); tFace.needsUpdate = true; draw = true; }, () => {});
-    const cloth = map => new THREE.MeshStandardMaterial({ map, roughness: .86, metalness: 0, envMapIntensity: .7, bumpMap: map, bumpScale: .6 });
+    const cloth = map => new THREE.MeshStandardMaterial({ map, roughness: .9, metalness: 0, envMapIntensity: .55, bumpMap: map, bumpScale: .5 });
     const mFace = cloth(tFace), mSide = cloth(tSide);
-    const mBottom = new THREE.MeshStandardMaterial({ color: GREEN_D, roughness: .9, envMapIntensity: .5 });
-    const mFoil = new THREE.MeshStandardMaterial({ map: tFoil, bumpMap: tFoil, bumpScale: 1.4, metalness: .85, roughness: .32, envMapIntensity: 1.1, side: THREE.DoubleSide });
-    const mStrap = new THREE.MeshStandardMaterial({ map: tStrap, roughness: .8, envMapIntensity: .7, side: THREE.DoubleSide });
-    const mTab = new THREE.MeshStandardMaterial({ map: tTab, roughness: .8, envMapIntensity: .7 });
-    const MATS = [mFace, mSide, mBottom, mFoil, mStrap, mTab];
+    const mBottom = new THREE.MeshStandardMaterial({ color: '#0b3f27', roughness: .95, envMapIntensity: .25 });
+    // фольга — изнанка тех же стенок (видна, когда смотришь внутрь)
+    const mFoil = new THREE.MeshStandardMaterial({ map: tFoil, bumpMap: tFoil, bumpScale: 1.2, metalness: .8, roughness: .38, envMapIntensity: .8, side: THREE.BackSide });
+    const mFill = new THREE.MeshStandardMaterial({ map: tFoil, color: '#7b8288', metalness: .7, roughness: .45 });
+    const mStrap = new THREE.MeshStandardMaterial({ map: tStrap, roughness: .8, envMapIntensity: .6, side: THREE.DoubleSide });
+    const mTab = new THREE.MeshStandardMaterial({ map: tTab, roughness: .8, envMapIntensity: .6 });
+
+    // ===== упаковки с замороженными кубиками сока: витграсс (зелёные) и имбирь (жёлтые) =====
+    // иней на кубиках: светлые крапинки и мелкие неровности
+    const frostCanvas = (() => {
+      const c = cnv(256, 256), x = c.getContext('2d');
+      x.fillStyle = '#d4d4d4'; x.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 700; i++) {
+        const r = .6 + Math.random() * 2.4; x.fillStyle = Math.random() < .55 ? `rgba(255,255,255,${.25 + Math.random() * .5})` : `rgba(90,90,90,${.06 + Math.random() * .12})`;
+        x.beginPath(); x.arc(Math.random() * 256, Math.random() * 256, r, 0, 7); x.fill();
+      }
+      return c;
+    })();
+    // плёнка вакуумной упаковки: мятые блики
+    const crinkleCanvas = (() => {
+      const c = cnv(512, 512), x = c.getContext('2d');
+      x.fillStyle = '#808080'; x.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 160; i++) {
+        x.strokeStyle = Math.random() < .5 ? 'rgba(255,255,255,.35)' : 'rgba(0,0,0,.3)'; x.lineWidth = 1 + Math.random() * 3;
+        x.beginPath(); let px = Math.random() * 512, py = Math.random() * 512; x.moveTo(px, py);
+        for (let j = 0; j < 4; j++) { px += (Math.random() - .5) * 120; py += (Math.random() - .5) * 120; x.lineTo(px, py); }
+        x.stroke();
+      }
+      return c;
+    })();
+    // запаянный шов сверху упаковки: рифлёная полоса и надпись
+    const sealCanvas = (txt, col) => {
+      const c = cnv(512, 128), x = c.getContext('2d');
+      x.fillStyle = 'rgba(245,248,246,.92)'; x.fillRect(0, 0, 512, 128);
+      for (let i = 0; i < 512; i += 7) { x.fillStyle = 'rgba(0,0,0,.08)'; x.fillRect(i, 0, 2.5, 30); x.fillRect(i, 98, 2.5, 30); }
+      x.fillStyle = col; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.font = `italic 700 46px "Playfair Display", Georgia, serif`; x.fillText(txt, 256, 64, 470);
+      return c;
+    };
+    const tFrost = mkTex(frostCanvas), tCrinkle = mkTex(crinkleCanvas);
+    // иней для шариков: почти белый фон с редкими тёмными точками, чтобы цвет шарика не тускнел
+    const tFrostB = mkTex((() => { const c = cnv(256, 256), x = c.getContext('2d'); x.fillStyle = '#ededed'; x.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 500; i++) { x.fillStyle = Math.random() < .6 ? `rgba(255,255,255,${.3 + Math.random() * .5})` : `rgba(80,80,80,${.05 + Math.random() * .1})`;
+        x.beginPath(); x.arc(Math.random() * 256, Math.random() * 256, .6 + Math.random() * 2, 0, 7); x.fill(); } return c; })());
+    tFrost.encoding = tCrinkle.encoding = THREE.LinearEncoding;
+    // прозрачный пакет для льда (как на фото «Зелёной фермы»): плёнка облегает шарики, между ними — сварные перемычки
+    const mFilm = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: .05, roughness: .12, metalness: 0, clearcoat: 1, clearcoatRoughness: .1,
+      envMapIntensity: .8, bumpMap: tCrinkle, bumpScale: .9, depthWrite: false, side: THREE.DoubleSide });
+    // цвета шариков взяты с фото: витграсс — тёмно-зелёный, имбирь — бледно-жёлтый
+    const PACKS = [
+      { col: '#1d4a10', name: 'Витграсс', ink: '#2c6a1a' },
+      { col: '#e8c447', name: 'Имбирь', ink: '#a8730c' },
+    ];
+    const seals = PACKS.map(p => { const t = mkTex(sealCanvas(p.name, p.ink)); return new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .35, envMapIntensity: 1, side: THREE.DoubleSide }); });
+    // кубик сока: немного разный оттенок у каждого, как у настоящих замороженных кубиков
+    const cubeMats = PACKS.map(p => [0, 1, 2, 3].map(() => {
+      const c = new THREE.Color(p.col), hsl = {}; c.getHSL(hsl);
+      c.setHSL(hsl.h + (Math.random() - .5) * .02, Math.min(1, hsl.s * (1 + Math.random() * .1)), hsl.l * (.85 + Math.random() * .2));
+      // замороженный шарик: матовый иней + лёгкое «свечение изнутри», как у льда на свету
+      return new THREE.MeshPhysicalMaterial({ color: c, map: tFrostB, bumpScale: .6, roughness: .62, clearcoat: .25, clearcoatRoughness: .5,
+        envMapIntensity: .55, emissive: c.clone().multiplyScalar(.05), bumpMap: tFrost });
+    }));
+    // фото упаковок с прозрачным фоном; свет и цвет — как на снимке (без тонировки сцены)
+    const mPhoto = ['zf-green.webp', 'zf-ginger.webp'].map(f => { const t = new THREE.TextureLoader().load(f + '?v=1', () => { draw = true; });
+      t.encoding = THREE.sRGBEncoding; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: .02, side: THREE.DoubleSide, toneMapped: false, color: 0xf2f2f2, depthWrite: true });
+      m.userData.keepT = true; return m; });
+    const MATS = [mFace, mSide, mBottom, mFoil, mFill, mStrap, mTab, mFilm, ...seals, ...cubeMats.flat(), ...mPhoto];
+    MATS.forEach(m => m.userData.op = m.opacity);
     const loadHD = () => {};
+    // кубик со скруглёнными рёбрами
+    const roundBox = (w, h, d, r, s = 5) => {
+      const g = new THREE.BoxGeometry(w, h, d, s, s, s), p = g.attributes.position, n = g.attributes.normal, v = new THREE.Vector3(), q = new THREE.Vector3();
+      const ix = w / 2 - r, iy = h / 2 - r, iz = d / 2 - r;
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i);
+        q.set(Math.max(-ix, Math.min(ix, v.x)), Math.max(-iy, Math.min(iy, v.y)), Math.max(-iz, Math.min(iz, v.z)));
+        v.sub(q).normalize(); n.setXYZ(i, v.x, v.y, v.z); v.multiplyScalar(r).add(q); p.setXYZ(i, v.x, v.y, v.z);
+      }
+      return g;
+    };
 
     let W = 0, H = 0;
     const group = new THREE.Group(), pouch = new THREE.Group(); group.add(pouch); scene.add(group);
@@ -139,33 +219,76 @@ window.Bag3D = {
       g.setIndex(idx); g.computeVertexNormals(); return g;
     };
     tStrap.wrapT = THREE.RepeatWrapping;
+    // случайные «фазы» складок — одинаковые при каждой перестройке
+    const PH = Array.from({ length: 8 }, () => Math.random() * 6.28);
     const mkGeo = () => {
+      if (!(W > 1 && H > 1)) return;
       pouch.traverse(o => o.geometry && o.geometry.dispose()); pouch.clear();
       const BW = W, BH = W * RB, D = W * .45, HH = H - BH - H * .01, yb = -H / 2, yt = yb + BH, ym = (yb + yt) / 2;
-      // перед и зад — чуть выпуклые, как ткань на полной сумке
-      const face = () => {
-        const g = new THREE.PlaneGeometry(BW, BH, 24, 24), p = g.attributes.position.array;
-        for (let i = 0; i < p.length; i += 3) { const u = p[i] / (BW / 2), v = p[i + 1] / (BH / 2); p[i + 2] = D * .07 * (1 - u * u) * (1 - .6 * v * v) - D * .015 * Math.max(0, v - .85) * 6; }
+      const a = BW * .2, ty = yt - BH * .1;              // где пришиты ручки
+      const add = (geo, mat, x, y, z, rx, ry, rz) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, rz || 0); pouch.add(m); return m; };
+      // стенка снаружи — ткань, изнутри — фольга; стенки отбрасывают тень внутрь сумки
+      const wall = (geo, mat, x, y, z, rx, ry) => {
+        const o = add(geo, mat, x, y, z, rx, ry); o.castShadow = true;
+        const f = add(geo, mFoil, x, y, z, rx, ry); f.receiveShadow = true;
+      };
+      // перед/зад: ткань выпирает от содержимого, у верха провисает, от ручек идут складки
+      const ridge = (px, py, x1, y1, x2, y2, w) => {
+        const dx = x2 - x1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy)));
+        const d = Math.hypot(px - x1 - t * dx, py - y1 - t * dy); return Math.exp(-((d / w) ** 2)) * (1 - t);
+      };
+      const face = flip => {
+        const g = new THREE.PlaneGeometry(BW, BH, 60, 60), p = g.attributes.position.array, ph = flip ? 4 : 0;
+        for (let i = 0; i < p.length; i += 3) {
+          const X = p[i], Y = p[i + 1], u = X / (BW / 2), v = Y / (BH / 2), top = Math.max(0, (v - .55) / .45);
+          let z = D * .1 * (1 - u * u) * (1 - .45 * v * v);                                    // выпуклость
+          z -= D * .07 * top * top * (1 - Math.abs(u) ** 1.5);                                // провис между ручками
+          for (const s of [-1, 1]) {                                                         // складки от нашивок ручек вниз-наружу
+            const hx = s * a, hy = ty - ym;
+            z += D * .045 * ridge(X, Y, hx, hy, hx + s * BW * .2, hy - BH * .45, BW * .035);
+            z -= D * .03 * ridge(X, Y, hx + s * BW * .05, hy, hx + s * BW * .32, hy - BH * .32, BW * .03);
+          }
+          z += D * .012 * Math.sin(u * 3.1 + PH[ph]) * Math.sin(v * 2.4 + PH[ph + 1]) + D * .006 * Math.sin(u * 7.3 + v * 3 + PH[ph + 2]);
+          p[i + 2] = z * (1 - Math.abs(u) ** 6) * Math.min(1, (v + 1) / .25);   // к швам и дну — ровно, без щели                                              // к боковым швам — ровно
+        }
         g.computeVertexNormals(); return g;
       };
-      const add = (geo, mat, x, y, z, rx, ry) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, 0); pouch.add(m); return m; };
-      add(face(), mFace, 0, ym, D / 2); add(face(), mFace, 0, ym, -D / 2, 0, Math.PI);
-      add(new THREE.PlaneGeometry(D, BH), mSide, BW / 2, ym, 0, 0, Math.PI / 2); add(new THREE.PlaneGeometry(D, BH), mSide, -BW / 2, ym, 0, 0, -Math.PI / 2);
-      add(new THREE.PlaneGeometry(BW, D), mBottom, 0, yb, 0, Math.PI / 2);
-      // фольга изнутри (видна сверху, когда сумку наклоняют)
-      const e = .9;
-      add(new THREE.PlaneGeometry(BW - 2 * e, BH), mFoil, 0, ym, D / 2 - e); add(new THREE.PlaneGeometry(BW - 2 * e, BH), mFoil, 0, ym, -D / 2 + e);
-      add(new THREE.PlaneGeometry(D - 2 * e, BH), mFoil, BW / 2 - e, ym, 0, 0, Math.PI / 2); add(new THREE.PlaneGeometry(D - 2 * e, BH), mFoil, -BW / 2 + e, ym, 0, 0, Math.PI / 2);
-      add(new THREE.PlaneGeometry(BW - 2 * e, D - 2 * e), mFoil, 0, yb + e, 0, -Math.PI / 2);
+      wall(face(false), mFace, 0, ym, D / 2); wall(face(true), mFace, 0, ym, -D / 2, 0, Math.PI);
+      // боковины-«гармошки»: посередине складка уходит внутрь, сильнее к верху
+      const sideGeo = () => {
+        const g = new THREE.PlaneGeometry(D, BH, 20, 40), p = g.attributes.position.array;
+        for (let i = 0; i < p.length; i += 3) {
+          const u = p[i] / (D / 2), v = (p[i + 1] / (BH / 2) + 1) / 2;
+          p[i + 2] = -BW * .1 * Math.pow(Math.max(0, v), 1.6) * (1 - Math.abs(u)) * (1 - Math.abs(u) * .3);
+        }
+        g.computeVertexNormals(); return g;
+      };
+      wall(sideGeo(), mSide, BW / 2, ym, 0, 0, Math.PI / 2); wall(sideGeo(), mSide, -BW / 2, ym, 0, 0, -Math.PI / 2);
+      add(new THREE.BoxGeometry(BW - 1, BW * .02, D - 1), mBottom, 0, yb + BW * .01, 0);   // плотное дно (закрывает нижние кромки)
+      add(new THREE.PlaneGeometry(BW - 2, D - 2), mFoil, 0, yb + BW * .022, 0, Math.PI / 2).receiveShadow = true;   // дно изнутри
+      // упаковки — НАСТОЯЩИЕ фото «Зелёной фермы» (вырезаны от фона, 04.12): горкой лежат в сумке и выглядывают сверху
+      const photo = (mat, asp, w, x, y, z, rx, rz) => {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * asp), mat);
+        m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.renderOrder = 1; pouch.add(m); return m;
+      };
+      photo(mPhoto[0], .744, BW * .88, -BW * .05, yt + BW * .26, -D * .2, -.12, .1);   // витграсс — сзади, выше
+      photo(mPhoto[1], .92, BW * .8, BW * .07, yt + BW * .12, D * .1, -.22, -.08);    // имбирь — спереди
+      const floorY = yt - BW * .45;
+      const fill = add(new THREE.BoxGeometry(BW * .84, floorY - yb - BW * .03, D * .84), mFill, 0, (floorY + yb + BW * .03) / 2, 0);
+      fill.receiveShadow = true;
       // две ручки (спереди и сзади) с квадратными нашивками
-      const a = BW * .2, ww = BW * .075, tab = BW * .11, ty = yt - BH * .1;
+      const ww = BW * .075, tab = BW * .11;
       for (const sgn of [1, -1]) {
-        const z0 = sgn * (D / 2 + D * .036 + 1), lean = -sgn * D * .16;
+        const z0 = sgn * (D / 2 + D * .02), lean = -sgn * D * .16;
         const pts = [[-a, ty - tab * .3, 0], [-a, yt, 0], [-a * 1.02, yt + HH * .5, .5], [-a * .7, yt + HH * .9, .85], [0, yt + HH, 1], [a * .7, yt + HH * .9, .85], [a * 1.02, yt + HH * .5, .5], [a, yt, 0], [a, ty - tab * .3, 0]]
           .map(([x, y, l]) => new THREE.Vector3(x, y, z0 + lean * l));
-        const h = add(ribbon(pts, ww), mStrap, 0, 0, 0);
+        add(ribbon(pts, ww), mStrap, 0, 0, 0).castShadow = true;
         for (const xx of [-a, a]) add(new THREE.PlaneGeometry(tab, tab), mTab, xx, ty, z0 + sgn * .6, 0, sgn > 0 ? 0 : Math.PI);
       }
+      // тени: свет «смотрит» на сумку, область теней — по её размеру
+      const sc = key.shadow.camera, R = Math.max(BW, H) * .9;
+      sc.left = sc.bottom = -R; sc.right = sc.top = R; sc.near = 1; sc.far = R * 8; sc.updateProjectionMatrix();
+      key.userData.z = 0; key.shadow.bias = -.0004; key.shadow.normalBias = BW * .004;
     };
 
     // состояние
@@ -205,7 +328,10 @@ window.Bag3D = {
       group.position.set(sr.x - innerWidth / 2, -(sr.y - innerHeight / 2), lift);
       group.scale.setScalar(zoom);
       pouch.rotation.set(BASE_X + tilt - .1 * kz + ux, BASE_Y + rot + .2 * kz + uy, 0);
-      MATS.forEach(m => { m.opacity = fade; m.transparent = fade < 1; });
+      MATS.forEach(m => { const o = m.userData.op; m.opacity = o * fade; m.transparent = o < 1 || fade < 1 || m === seals[0] || m === seals[1] || !!m.userData.keepT; });
+      // основной свет и его тени идут за сумкой по экрану
+      key.target.position.copy(group.position); key.position.copy(group.position).addScaledVector(KEY_DIR, Math.max(W, H) * 3 * zoom);
+      if (key.userData.z !== zoom) { key.userData.z = zoom; const sc = key.shadow.camera, R = Math.max(W, H) * .9 * zoom; sc.left = sc.bottom = -R; sc.right = sc.top = R; sc.far = R * 8; sc.updateProjectionMatrix(); }
       cv.style.opacity = document.body.classList.contains('mix-on') ? 0 : 1;
       renderer.render(scene, cam);
     };
