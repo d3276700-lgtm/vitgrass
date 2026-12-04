@@ -254,8 +254,8 @@ window.Bag3D = {
         const g = new THREE.PlaneGeometry(BW, BH, 60, 60), p = g.attributes.position.array, ph = flip ? 4 : 0;
         for (let i = 0; i < p.length; i += 3) {
           const X = p[i], Y = p[i + 1], u = X / (BW / 2), v = Y / (BH / 2), top = Math.max(0, (v - .55) / .45);
-          let z = D * .1 * (1 - u * u) * (1 - .45 * v * v);                                    // выпуклость
-          z -= D * .07 * top * top * (1 - Math.abs(u) ** 1.5);                                // провис между ручками
+          let z = D * .17 * (1 - u * u) * (1 - .3 * v * v);                                    // выпуклость
+          z -= D * .03 * top * top * (1 - Math.abs(u) ** 1.5);                                // провис между ручками
           for (const s of [-1, 1]) {                                                         // складки от нашивок ручек вниз-наружу
             const hx = s * a, hy = ty - ym;
             z += D * .045 * ridge(X, Y, hx, hy, hx + s * BW * .2, hy - BH * .45, BW * .035);
@@ -272,7 +272,7 @@ window.Bag3D = {
         const g = new THREE.PlaneGeometry(D, BH, 20, 40), p = g.attributes.position.array;
         for (let i = 0; i < p.length; i += 3) {
           const u = p[i] / (D / 2), v = (p[i + 1] / (BH / 2) + 1) / 2;
-          p[i + 2] = -BW * .1 * Math.pow(Math.max(0, v), 1.6) * (1 - Math.abs(u)) * (1 - Math.abs(u) * .3);
+          p[i + 2] = -BW * .04 * Math.pow(Math.max(0, v), 1.6) * (1 - Math.abs(u)) * (1 - Math.abs(u) * .3);
         }
         g.computeVertexNormals(); return g;
       };
@@ -293,16 +293,13 @@ window.Bag3D = {
         const m = new THREE.Mesh(g, mat); m.receiveShadow = !!hm;
         m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.renderOrder = 1; pouch.add(m); return m;
       };
-      // сумка полная, как на фото-образце (04.12, владелец): сзади стоймя большая упаковка витграсса и выглядывает
-      // над краем, перед ней имбирь и вторая упаковка витграсса (с наклоном), спереди стоят баночки
-      const stand = (mat, asp, w, x, bot, z, lean, rz) => {
-        const h = w * asp; return photo(mat, asp, w, x, bot + h / 2 * Math.cos(lean), z - h / 2 * Math.sin(lean), -lean, rz);
-      };
-      stand(mPhoto[0], .805, BW * .84, -BW * .02, yt - BW * .44, -D * .3, .2, .02);
-      stand(mPhoto[1], .652, BW * .6, BW * .2, yt - BW * .3, -D * .08, .12, -.1);
-      stand(mPhoto[0], .805, BW * .44, -BW * .24, yt - BW * .3, D * .06, .08, .12);
-      const lv = yt - BW * .24;
-      const r = BW * .065, floorY = yt - BW * .225;
+      // сумка набита, как на фото-образце с яблоками (04.12, владелец): внизу горизонтально во всю длину имбирь и витграсс,
+      // сверху горкой насыпаны баночки — горка выше края сумки
+      const lay = (mat, asp, w, x, y, z, t, rz) => photo(mat, asp, w, x, y, z, -Math.PI / 2 + t, rz);
+      const lv = yt - BW * .13;
+      lay(mPhoto[1], .652, BW * .56, -BW * .18, lv - BW * .05, 0, .04, 0);
+      lay(mPhoto[0], .805, BW * .5, BW * .2, lv + BW * .04, 0, .03, 0);
+      const r = BW * .065, floorY = lv - BW * .06;
       const jar = (mat, asp, x, y, z, ry, rz) => {
         const h = r * 2 * asp, g = new THREE.CylinderGeometry(r, r, h, 40, 1, true), uv = g.attributes.uv, n = 40;
         for (let i = 0; i < uv.count; i++) {                   // фото — на переднюю половину, сзади — край этикетки (белый)
@@ -318,10 +315,15 @@ window.Bag3D = {
         body.castShadow = cap.castShadow = true;
         j.position.set(x, y, z); j.rotation.set(0, ry, rz);
       };
-      // баночки стоят спереди, крышки — на уровне края сумки
-      jar(mJar[1], 1.139, -BW * .33, floorY + BW * .02, D * .28, .45, -.06);
-      jar(mJar[0], 1.264, BW * .03, floorY, D * .3, .35, .03);
-      jar(mJar[1], 1.139, BW * .31, floorY + BW * .015, D * .27, .55, .05);
+      // горка баночек лёжа (cx, cz — центр банки; ряды друг на друге, как яблоки)
+      const heap = (k, cx, ly, cz, ry, tilt) => {
+        const asp = k ? 1.139 : 1.264, h = r * 2 * asp, x = BW * cx, z = BW * cz, y = lv + BW * .05 + r + ly * r;
+        jar(mJar[k], asp, x + Math.cos(ry) * h / 2, y, z - Math.sin(ry) * h / 2, ry, Math.PI / 2 + tilt);
+      };
+      heap(0, -.31, 0, -.08, .3, .05); heap(1, -.11, 0, -.09, -.35, -.04); heap(0, .1, 0, -.07, .45, .06); heap(1, .31, 0, -.08, -.2, -.05);
+      heap(1, -.24, .15, .1, -.5, .08); heap(0, -.02, .1, .11, .15, -.06); heap(1, .21, .15, .1, .6, .04);
+      heap(1, -.18, 1.65, 0, 1.1, .12); heap(0, .04, 1.75, .0, -.2, -.1); heap(0, .24, 1.6, .02, .7, .1);
+      heap(1, -.06, 3.2, .01, .5, .08);
       const fill = add(new THREE.BoxGeometry(BW * .9, floorY - yb - BW * .03, D * .9), mFill, 0, (floorY + yb + BW * .03) / 2, 0);
       fill.receiveShadow = true;
       // две ручки (спереди и сзади) с квадратными нашивками
