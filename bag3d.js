@@ -185,8 +185,8 @@ window.Bag3D = {
     // фото упаковок с прозрачным фоном; кубики объёмные — рельеф по карте высот (zf-*-h.png), свет даёт тени между кубиками
     const litPhoto = (f, opts) => { const t = new THREE.TextureLoader().load(f + '?v=1', () => { draw = true; });
       t.encoding = THREE.sRGBEncoding; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-      return new THREE.MeshStandardMaterial(Object.assign({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: .38,
-        color: 0xc8c8c8, roughness: .45, metalness: 0, envMapIntensity: .5, toneMapped: false }, opts)); };
+      return new THREE.MeshStandardMaterial(Object.assign({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: .5,
+        color: 0xa0a0a0, roughness: .45, metalness: 0, envMapIntensity: .5, toneMapped: false }, opts)); };
     const mPhoto = ['zf-green-flat', 'zf-ginger-flat'].map((f, i) => {
       const m = litPhoto(f + '.webp', { transparent: true, alphaTest: .02, side: THREE.DoubleSide, depthWrite: true });
       m.userData.keepT = true;
@@ -196,7 +196,7 @@ window.Bag3D = {
         const v = new Float32Array(c.width * c.height); for (let k = 0; k < v.length; k++) v[k] = d[k * 4] / 255;
         m.userData.hm = { w: c.width, h: c.height, v }; if (W > 1) mkGeo(); draw = true;
       };
-      img.src = ['zf-green-h.png', 'zf-ginger-h.png'][i] + '?v=1'; return m; });
+      img.src = ['zf-green-h.png', 'zf-ginger-h.png'][i] + '?v=2'; return m; });
     // баночки с капсулами: этикетка — настоящее фото (zf-jar1/2.webp), объёмные — со светом и бликом
     const mJar = ['zf-jar1.webp', 'zf-jar2.webp'].map(f => litPhoto(f, { roughness: .3, emissiveIntensity: .45, color: 0xb8b8b8 }));
     const mCap = new THREE.MeshStandardMaterial({ color: '#f2f2ef', roughness: .35, envMapIntensity: .6 });
@@ -281,12 +281,12 @@ window.Bag3D = {
       add(new THREE.PlaneGeometry(BW - 2, D - 2), mFoil, 0, yb + BW * .022, 0, Math.PI / 2).receiveShadow = true;   // дно изнутри
       // упаковки — НАСТОЯЩИЕ фото «Зелёной фермы» (вырезаны от фона, 04.12): горкой лежат в сумке и выглядывают сверху
       const photo = (mat, asp, w, x, y, z, rx, rz) => {
-        const hm = mat.userData.hm, nx = hm ? 120 : 1, ny = hm ? Math.round(120 * asp) : 1, g = new THREE.PlaneGeometry(w, w * asp, nx, ny);
+        const hm = mat.userData.hm, nx = hm ? 200 : 1, ny = hm ? Math.round(200 * asp) : 1, g = new THREE.PlaneGeometry(w, w * asp, nx, ny);
         if (hm) {                                              // рельеф: кубики выпирают из плёнки
           const p = g.attributes.position, uv = g.attributes.uv;
           for (let i = 0; i < p.count; i++) {
             const px = Math.min(hm.w - 1, Math.round(uv.getX(i) * (hm.w - 1))), py = Math.min(hm.h - 1, Math.round((1 - uv.getY(i)) * (hm.h - 1)));
-            p.setZ(i, hm.v[py * hm.w + px] * w * .12);
+            p.setZ(i, hm.v[py * hm.w + px] * w * .08);
           }
           g.computeVertexNormals();
         }
@@ -296,11 +296,11 @@ window.Bag3D = {
       // сумка полная (04.12, по просьбе владельца): упаковки на всю длину сумки — внизу имбирь (чуть выглядывает сбоку
       // и спереди), сверху витграсс; сверху накиданы маленькие баночки с капсулами; всё ниже края сумки
       const lay = (mat, asp, w, x, y, z, t, rz) => photo(mat, asp, w, x, y, z, -Math.PI / 2 + t, rz);
-      const lv = yt - BW * .2;
+      const lv = yt - BW * .25;
       // целые упаковки лежат ровно: имбирь снизу слева, витграсс сверху справа — вместе на всю длину сумки
-      lay(mPhoto[1], .652, BW * .62, -BW * .14, lv - BW * .03, 0, .05, 0);
-      lay(mPhoto[0], .805, BW * .5, BW * .2, lv, 0, .06, 0);
-      const r = BW * .05, floorY = lv - BW * .06;
+      lay(mPhoto[1], .652, BW * .56, -BW * .18, lv - BW * .05, 0, .04, 0);
+      lay(mPhoto[0], .805, BW * .5, BW * .2, lv + BW * .04, 0, .03, 0);
+      const r = BW * .065, floorY = lv - BW * .06;
       const jar = (mat, asp, x, y, z, ry, rz) => {
         const h = r * 2 * asp, g = new THREE.CylinderGeometry(r, r, h, 40, 1, true), uv = g.attributes.uv, n = 40;
         for (let i = 0; i < uv.count; i++) {                   // фото — на переднюю половину, сзади — край этикетки (белый)
@@ -317,8 +317,8 @@ window.Bag3D = {
         j.position.set(x, y, z); j.rotation.set(0, ry, rz);
       };
       // баночки лежат на боку поверх витграсса (одна — с лёгким наклоном)
-      jar(mJar[0], 1.264, -BW * .1, lv + r + BW * .005, D * .1, .25, Math.PI / 2 - .05);
-      jar(mJar[1], 1.139, BW * .36, lv + r + BW * .03, -D * .12, -.35, Math.PI / 2 + .08);
+      jar(mJar[0], 1.264, -BW * .14, lv + r + BW * .01, D * .08, .25, Math.PI / 2 - .05);
+      jar(mJar[1], 1.139, BW * .4, lv + r + BW * .08, -D * .1, -.35, Math.PI / 2 + .08);
       const fill = add(new THREE.BoxGeometry(BW * .9, floorY - yb - BW * .03, D * .9), mFill, 0, (floorY + yb + BW * .03) / 2, 0);
       fill.receiveShadow = true;
       // две ручки (спереди и сзади) с квадратными нашивками
