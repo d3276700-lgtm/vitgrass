@@ -183,7 +183,7 @@ window.Bag3D = {
         envMapIntensity: .55, emissive: c.clone().multiplyScalar(.05), bumpMap: tFrost });
     }));
     // фото упаковок с прозрачным фоном; свет и цвет — как на снимке (без тонировки сцены)
-    const mPhoto = ['zf-green.webp', 'zf-ginger.webp'].map(f => { const t = new THREE.TextureLoader().load(f + '?v=1', () => { draw = true; });
+    const mPhoto = ['zf-green-band.webp', 'zf-ginger-band.webp'].map(f => { const t = new THREE.TextureLoader().load(f + '?v=1', () => { draw = true; });
       t.encoding = THREE.sRGBEncoding; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
       const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: .02, side: THREE.DoubleSide, toneMapped: false, color: 0xdedede, depthWrite: true });
       m.userData.keepT = true; return m; });
@@ -276,28 +276,31 @@ window.Bag3D = {
         const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * asp), mat);
         m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.renderOrder = 1; pouch.add(m); return m;
       };
-      // сумка полная (04.12, по просьбе владельца): слева лежат упаковки — внизу имбирь, сверху витграсс
-      // (из-под витграсса чуть видно жёлтый), справа стоят две баночки с капсулами; всё ниже края сумки
+      // сумка полная (04.12, по просьбе владельца): упаковки на всю длину сумки — внизу имбирь (чуть выглядывает сбоку
+      // и спереди), сверху витграсс; сверху накиданы маленькие баночки с капсулами; всё ниже края сумки
       const lay = (mat, asp, w, x, y, z, t, rz) => photo(mat, asp, w, x, y, z, -Math.PI / 2 + t, rz);
-      const wG = BW * .55, wI = BW * .45;
-      lay(mPhoto[1], .92, wI, -BW * .04, yt - BW * .2, D * .01, .22, .04);
-      lay(mPhoto[0], .744, wG, -BW * .2, yt - BW * .15, -D * .02, .28, -.03);
-      const r = BW * .095, floorY = yt - BW * .42;
-      const jar = (mat, asp, x, z, ry, rz) => {
-        const h = r * 2 * asp, g = new THREE.CylinderGeometry(r, r, h, 48, 1, true), uv = g.attributes.uv, n = 48;
+      const lv = yt - BW * .2;
+      lay(mPhoto[1], .46, BW * .9, BW * .05, lv - BW * .03, D * .02, .12, .03);
+      lay(mPhoto[0], .36, BW * .9, -BW * .02, lv, -D * .06, .14, -.02);
+      const r = BW * .05, floorY = lv - BW * .06;
+      const jar = (mat, asp, x, y, z, ry, rz) => {
+        const h = r * 2 * asp, g = new THREE.CylinderGeometry(r, r, h, 40, 1, true), uv = g.attributes.uv, n = 40;
         for (let i = 0; i < uv.count; i++) {                   // фото — на переднюю половину, сзади — край этикетки (белый)
           const th = (i % (n + 1)) / n * Math.PI * 2, sn = Math.sin(th);
           uv.setX(i, Math.cos(th) > 0 ? .5 + .49 * sn : (sn > 0 ? .985 : .015));
         }
+        if (rz) g.rotateY(Math.PI / 2);                     // лёжа — этикеткой вверх
         const j = new THREE.Group(); pouch.add(j);
         const body = new THREE.Mesh(g, mat); body.position.y = h / 2; j.add(body);
-        const sh = new THREE.Mesh(new THREE.CylinderGeometry(r * .86, r, r * .16, 48), mCap); sh.position.y = h + r * .08; j.add(sh);
-        const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * .88, r * .88, r * .5, 48), mCap); cap.position.y = h + r * .16 + r * .25; j.add(cap);
+        const sh = new THREE.Mesh(new THREE.CylinderGeometry(r * .86, r, r * .16, 40), mCap); sh.position.y = h + r * .08; j.add(sh);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * .88, r * .88, r * .5, 40), mCap); cap.position.y = h + r * .41; j.add(cap);
+        const bot = new THREE.Mesh(new THREE.CircleGeometry(r, 40), mCap); bot.rotation.x = Math.PI / 2; j.add(bot);
         body.castShadow = cap.castShadow = true;
-        j.position.set(x, floorY, z); j.rotation.set(0, ry, rz);
+        j.position.set(x, y, z); j.rotation.set(0, ry, rz);
       };
-      jar(mJar[0], 1.264, BW * .37, -D * .5 + r + BW * .015, .35, 0);
-      jar(mJar[1], 1.139, BW * .36, D * .5 - r - BW * .015, .6, -.03);
+      // баночки лежат на боку поверх витграсса (одна — с лёгким наклоном)
+      jar(mJar[0], 1.264, -BW * .12, lv + r + BW * .04, D * .08, .25, Math.PI / 2 - .05);
+      jar(mJar[1], 1.139, BW * .3, lv + r + BW * .05, -D * .1, -.35, Math.PI / 2 + .08);
       const fill = add(new THREE.BoxGeometry(BW * .9, floorY - yb - BW * .03, D * .9), mFill, 0, (floorY + yb + BW * .03) / 2, 0);
       fill.receiveShadow = true;
       // две ручки (спереди и сзади) с квадратными нашивками
