@@ -201,8 +201,18 @@ window.Bag3D = {
     const mJar = ['zf-jar1.webp', 'zf-jar2.webp'].map(f => litPhoto(f, { roughness: .3, emissiveIntensity: .45, color: 0xb8b8b8 }));
     const mCap = new THREE.MeshStandardMaterial({ color: '#f2f2ef', roughness: .35, envMapIntensity: .6 });
     // пачка кубиков (витграсс g / имбирь j) — объёмная коробочка: широкие грани, боковые, торцы
-    const mPack = ['g', 'j'].map(k => ['side', 'side', 'top', 'top', 'face', 'face'].map(n => litPhoto('zf-pk-' + n + '-' + k + '.webp', { roughness: .4 })));
-    const MATS = [...mPack.flat(), mFace, mSide, mBottom, mFoil, mFill, mStrap, mTab, mFilm, ...seals, ...cubeMats.flat(), ...mPhoto, ...mJar, mCap];
+    // пачка как в жизни: круглые кубики в прозрачной плёнке, перевязана верёвкой, зелёная бирка (фото владельца 04.12)
+    const mCube = ['g', 'j'].map(k => { const t = new THREE.TextureLoader().load('zf-cube-' + k + '.webp?v=2', () => { draw = true; });
+      t.encoding = THREE.sRGBEncoding; return new THREE.MeshStandardMaterial({ map: t, roughness: .6, metalness: 0, envMapIntensity: .3 }); });
+    const mWrap = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .13, roughness: .1, metalness: 0, envMapIntensity: 2, depthWrite: false, side: THREE.DoubleSide });
+    const mTwine = new THREE.MeshStandardMaterial({ color: '#b08d5a', roughness: .9, metalness: 0 });
+    const mTag = ['ВИТГРАСС', 'ИМБИРЬ'].map(txt => { const c = cnv(256, 150), x = c.getContext('2d');
+      x.fillStyle = '#2f8f3a'; x.beginPath(); x.ellipse(128, 75, 124, 72, 0, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#fff'; x.font = 'bold 40px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 128, 78);
+      const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+      return new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: .4, roughness: .6, side: THREE.DoubleSide }); });
+    const mPack = [...mCube, mWrap, mTwine, ...mTag];
+    const MATS = [...mPack, mFace, mSide, mBottom, mFoil, mFill, mStrap, mTab, mFilm, ...seals, ...cubeMats.flat(), ...mPhoto, ...mJar, mCap];
     MATS.forEach(m => m.userData.op = m.opacity);
     const loadHD = () => {};
     // кубик со скруглёнными рёбрами
@@ -326,9 +336,22 @@ window.Bag3D = {
       // как в жизни (фото владельца 04.12): упаковка — толстая пачка кубиков ~28×10×7 см; в сумке 6 пачек стоймя
       // вплотную, в два ряда по 3 (витграсс и имбирь вперемешку), сверху насыпаны баночки (банка ~ треть пачки)
       const PL = BW * .8, PW = BW * .3, PT = BW * .2;
+      const cubeGeo = new THREE.SphereGeometry(1, 20, 14), twGeo = new THREE.TorusGeometry(1, .03, 6, 48);
       const pack = (k, x, z, top, ry, lean, roll) => {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(PW, PL, PT), mPack[k]); pouch.add(m);
-        m.rotation.set(lean, ry, roll); m.position.set(x, top - PL / 2, z); m.castShadow = m.receiveShadow = true;
+        const grp = new THREE.Group(), c = PW / 3, im = new THREE.InstancedMesh(cubeGeo, mCube[k], 48), o = new THREE.Object3D();
+        let q = 0;
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 8; j++) for (let l = 0; l < 2; l++) {   // 3×8 кубиков, 2 слоя
+          const rr = c * (.56 + .04 * Math.sin(i * 7.1 + j * 3.3 + l * 5.7 + k * 2.3 + x));
+          o.position.set((i - 1) * c, (j - 3.5) * c, (l - .5) * c); o.scale.set(rr, rr * .96, rr * .86);
+          o.rotation.set(i + j * .7, j * 1.7 + l, l * 2.1 + i); o.updateMatrix(); im.setMatrixAt(q++, o.matrix);
+        }
+        im.castShadow = im.receiveShadow = true; grp.add(im);
+        const film = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), mWrap); film.scale.set(PW * .62, PL * .54, PT * .66); grp.add(film);
+        [.44, .1].forEach(f => { const tw = new THREE.Mesh(twGeo, mTwine); tw.rotation.x = Math.PI / 2;      // верёвка
+          tw.scale.set(PW * .53, PT * .6, BW * .12); tw.position.y = PL * f; grp.add(tw); });
+        const tag = new THREE.Mesh(new THREE.PlaneGeometry(PW * .62, PW * .36), mTag[k]);                    // бирка
+        tag.position.set(PW * .1, PL * .5 + c * .45, 0); tag.rotation.set(-1.35, 0, .5 - k); grp.add(tag);
+        grp.rotation.set(lean, ry, roll); grp.position.set(x, top - PL / 2, z); pouch.add(grp);
       };
       pack(0, -BW * .31, -BW * .11, yt + BW * 0.07, .04, -.04, .03);   // задний ряд
       pack(1, 0, -BW * .115, yt + BW * 0.11, -.03, -.03, -.02);
