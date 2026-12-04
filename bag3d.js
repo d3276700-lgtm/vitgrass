@@ -185,7 +185,7 @@ window.Bag3D = {
     // фото упаковок с прозрачным фоном; свет и цвет — как на снимке (без тонировки сцены)
     const mPhoto = ['zf-green.webp', 'zf-ginger.webp'].map(f => { const t = new THREE.TextureLoader().load(f + '?v=1', () => { draw = true; });
       t.encoding = THREE.sRGBEncoding; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-      const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: .02, side: THREE.DoubleSide, toneMapped: false, color: 0xf2f2f2, depthWrite: true });
+      const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: .02, side: THREE.DoubleSide, toneMapped: false, color: 0xdedede, depthWrite: true });
       m.userData.keepT = true; return m; });
     const MATS = [mFace, mSide, mBottom, mFoil, mFill, mStrap, mTab, mFilm, ...seals, ...cubeMats.flat(), ...mPhoto];
     MATS.forEach(m => m.userData.op = m.opacity);
@@ -271,9 +271,12 @@ window.Bag3D = {
         const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * asp), mat);
         m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.renderOrder = 1; pouch.add(m); return m;
       };
-      photo(mPhoto[0], .744, BW * .88, -BW * .05, yt + BW * .26, -D * .2, -.12, .1);   // витграсс — сзади, выше
-      photo(mPhoto[1], .92, BW * .8, BW * .07, yt + BW * .12, D * .1, -.22, -.08);    // имбирь — спереди
-      const floorY = yt - BW * .45;
+      // целиком внутри: витграсс прислонён к задней стенке, оба ниже края; видно, если заглянуть сверху
+      const hG = BW * .8 * .744, hI = BW * .64 * .92, top = yt - BW * .04;
+      photo(mPhoto[0], .744, BW * .8, -BW * .02, top - hG / 2 * Math.cos(.35), -D * .5 + BW * .03 + hG / 2 * Math.sin(.35), -.35, .03);
+      // имбирь — перед витграссом, наискосок, тоже ниже края
+      photo(mPhoto[1], .92, BW * .64, BW * .05, top - BW * .08 - hI / 2 * Math.cos(.5), BW * .02, -.5, -.05);
+      const floorY = Math.max(yb + BW * .08, top - Math.max(hG, hI) * .9);
       const fill = add(new THREE.BoxGeometry(BW * .84, floorY - yb - BW * .03, D * .84), mFill, 0, (floorY + yb + BW * .03) / 2, 0);
       fill.receiveShadow = true;
       // две ручки (спереди и сзади) с квадратными нашивками
