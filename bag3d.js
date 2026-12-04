@@ -182,15 +182,23 @@ window.Bag3D = {
       return new THREE.MeshPhysicalMaterial({ color: c, map: tFrostB, bumpScale: .6, roughness: .62, clearcoat: .25, clearcoatRoughness: .5,
         envMapIntensity: .55, emissive: c.clone().multiplyScalar(.05), bumpMap: tFrost });
     }));
-    // фото упаковок с прозрачным фоном; свет и цвет — как на снимке (без тонировки сцены)
-    const mPhoto = ['zf-green-flat.webp', 'zf-ginger-flat.webp'].map(f => { const t = new THREE.TextureLoader().load(f + '?v=1', () => { draw = true; });
+    // фото упаковок с прозрачным фоном; кубики объёмные — рельеф по карте высот (zf-*-h.png), свет даёт тени между кубиками
+    const litPhoto = (f, opts) => { const t = new THREE.TextureLoader().load(f + '?v=1', () => { draw = true; });
       t.encoding = THREE.sRGBEncoding; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-      const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: .02, side: THREE.DoubleSide, toneMapped: false, color: 0xdedede, depthWrite: true });
-      m.userData.keepT = true; return m; });
-    // баночки с капсулами: этикетка — настоящее фото (zf-jar1/2.webp), крышка — белый пластик
-    const mJar = ['zf-jar1.webp', 'zf-jar2.webp'].map(f => { const t = new THREE.TextureLoader().load(f + '?v=1', () => { draw = true; });
-      t.encoding = THREE.sRGBEncoding; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-      return new THREE.MeshBasicMaterial({ map: t, toneMapped: false, color: 0xe4e4e4 }); });
+      return new THREE.MeshStandardMaterial(Object.assign({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: .38,
+        color: 0xc8c8c8, roughness: .45, metalness: 0, envMapIntensity: .5, toneMapped: false }, opts)); };
+    const mPhoto = ['zf-green-flat', 'zf-ginger-flat'].map((f, i) => {
+      const m = litPhoto(f + '.webp', { transparent: true, alphaTest: .02, side: THREE.DoubleSide, depthWrite: true });
+      m.userData.keepT = true;
+      const img = new Image(); img.onload = () => {
+        const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+        const x = c.getContext('2d'); x.drawImage(img, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data;
+        const v = new Float32Array(c.width * c.height); for (let k = 0; k < v.length; k++) v[k] = d[k * 4] / 255;
+        m.userData.hm = { w: c.width, h: c.height, v }; if (W > 1) mkGeo(); draw = true;
+      };
+      img.src = ['zf-green-h.png', 'zf-ginger-h.png'][i] + '?v=1'; return m; });
+    // баночки с капсулами: этикетка — настоящее фото (zf-jar1/2.webp), объёмные — со светом и бликом
+    const mJar = ['zf-jar1.webp', 'zf-jar2.webp'].map(f => litPhoto(f, { roughness: .3, emissiveIntensity: .45, color: 0xb8b8b8 }));
     const mCap = new THREE.MeshStandardMaterial({ color: '#f2f2ef', roughness: .35, envMapIntensity: .6 });
     const MATS = [mFace, mSide, mBottom, mFoil, mFill, mStrap, mTab, mFilm, ...seals, ...cubeMats.flat(), ...mPhoto, ...mJar, mCap];
     MATS.forEach(m => m.userData.op = m.opacity);
@@ -273,7 +281,16 @@ window.Bag3D = {
       add(new THREE.PlaneGeometry(BW - 2, D - 2), mFoil, 0, yb + BW * .022, 0, Math.PI / 2).receiveShadow = true;   // дно изнутри
       // упаковки — НАСТОЯЩИЕ фото «Зелёной фермы» (вырезаны от фона, 04.12): горкой лежат в сумке и выглядывают сверху
       const photo = (mat, asp, w, x, y, z, rx, rz) => {
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * asp), mat);
+        const hm = mat.userData.hm, nx = hm ? 120 : 1, ny = hm ? Math.round(120 * asp) : 1, g = new THREE.PlaneGeometry(w, w * asp, nx, ny);
+        if (hm) {                                              // рельеф: кубики выпирают из плёнки
+          const p = g.attributes.position, uv = g.attributes.uv;
+          for (let i = 0; i < p.count; i++) {
+            const px = Math.min(hm.w - 1, Math.round(uv.getX(i) * (hm.w - 1))), py = Math.min(hm.h - 1, Math.round((1 - uv.getY(i)) * (hm.h - 1)));
+            p.setZ(i, hm.v[py * hm.w + px] * w * .12);
+          }
+          g.computeVertexNormals();
+        }
+        const m = new THREE.Mesh(g, mat); m.receiveShadow = !!hm;
         m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.renderOrder = 1; pouch.add(m); return m;
       };
       // сумка полная (04.12, по просьбе владельца): упаковки на всю длину сумки — внизу имбирь (чуть выглядывает сбоку
